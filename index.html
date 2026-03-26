@@ -1,0 +1,2420 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>GMAT Focus 备考计划</title>
+
+    <!-- PWA配置 -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="GMAT备考">
+    <meta name="theme-color" content="#5c6bc0">
+    <link rel="manifest" href="manifest.json">
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: #f5f6fa;
+            min-height: 100vh;
+            padding: 24px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            border-radius: 16px;
+            padding: 28px 32px;
+            margin-bottom: 20px;
+            border: 1.5px solid #e8eaf0;
+            border-top: 4px solid #5c6bc0;
+        }
+
+        .header h1 {
+            color: #3d4a7a;
+            font-size: 28px;
+            margin-bottom: 6px;
+        }
+
+        .header p {
+            color: #6b7280;
+            font-size: 14px;
+        }
+
+        .countdown {
+            display: flex;
+            gap: 16px;
+            margin-top: 20px;
+        }
+
+        .countdown-item {
+            background: #f0f2ff;
+            border: 1.5px solid #c5cae9;
+            color: #3d4a7a;
+            padding: 14px 20px;
+            border-radius: 12px;
+            text-align: center;
+            flex: 1;
+        }
+
+        .countdown-item .number {
+            font-size: 32px;
+            font-weight: bold;
+            display: block;
+            color: #5c6bc0;
+        }
+
+        .countdown-item .label {
+            font-size: 13px;
+            color: #6b7280;
+            margin-top: 4px;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            border: 1.5px solid #e8eaf0;
+        }
+
+        .card h2 {
+            color: #3d4a7a;
+            font-size: 20px;
+            margin-bottom: 18px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding-bottom: 14px;
+            border-bottom: 2px solid #f0f2ff;
+        }
+
+        .phase-badge {
+            background: #5c6bc0;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .task-list {
+            list-style: none;
+        }
+
+        /* 不同科目的色块 */
+        .task-item {
+            padding: 14px 16px;
+            margin-bottom: 10px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            transition: all 0.2s;
+            border-left: 4px solid transparent;
+        }
+
+        .task-item:hover {
+            filter: brightness(0.97);
+            transform: translateX(3px);
+        }
+
+        /* Quant - 蓝绿色 */
+        .task-item.quant {
+            background: #e8f5e9;
+            border-left-color: #43a047;
+        }
+
+        /* CR - 橙色 */
+        .task-item.cr {
+            background: #fff3e0;
+            border-left-color: #fb8c00;
+        }
+
+        /* RC - 蓝色 */
+        .task-item.rc {
+            background: #e3f2fd;
+            border-left-color: #1e88e5;
+        }
+
+        /* DI - 紫色 */
+        .task-item.di {
+            background: #f3e5f5;
+            border-left-color: #8e24aa;
+        }
+
+        /* 模考 - 红色 */
+        .task-item.mock {
+            background: #fce4ec;
+            border-left-color: #e53935;
+        }
+
+        /* 默认 */
+        .task-item.default {
+            background: #f5f6fa;
+            border-left-color: #9e9e9e;
+        }
+
+        .task-item input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .task-item.completed {
+            opacity: 0.5;
+            text-decoration: line-through;
+        }
+
+        .task-time {
+            font-weight: 600;
+            font-size: 13px;
+            min-width: 70px;
+            color: #555;
+        }
+
+        .task-desc {
+            flex: 1;
+            font-size: 14px;
+            color: #374151;
+        }
+
+        .progress-bar {
+            background: #e8eaf0;
+            border-radius: 8px;
+            height: 24px;
+            overflow: hidden;
+            margin: 16px 0;
+        }
+
+        .progress-fill {
+            background: linear-gradient(90deg, #5c6bc0 0%, #7986cb 100%);
+            height: 100%;
+            transition: width 0.5s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 13px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-top: 16px;
+        }
+
+        .stat-item {
+            padding: 14px;
+            border-radius: 10px;
+            text-align: center;
+            border: 1.5px solid;
+        }
+
+        .stat-item:nth-child(1) { background: #e8f5e9; border-color: #a5d6a7; }
+        .stat-item:nth-child(2) { background: #e3f2fd; border-color: #90caf9; }
+        .stat-item:nth-child(3) { background: #fff3e0; border-color: #ffcc80; }
+        .stat-item:nth-child(4) { background: #f3e5f5; border-color: #ce93d8; }
+
+        .stat-number {
+            font-size: 26px;
+            font-weight: bold;
+            color: #3d4a7a;
+        }
+
+        .stat-label {
+            font-size: 13px;
+            color: #6b7280;
+            margin-top: 4px;
+        }
+
+        .exam-reminder {
+            background: #fce4ec;
+            border: 1.5px solid #f48fb1;
+            border-left: 4px solid #e53935;
+            color: #b71c1c;
+            padding: 18px;
+            border-radius: 12px;
+            margin-top: 18px;
+            text-align: center;
+        }
+
+        .exam-reminder h3 {
+            font-size: 16px;
+            margin-bottom: 8px;
+            color: #c62828;
+        }
+
+        .exam-reminder p {
+            color: #b71c1c;
+        }
+
+        .tips {
+            background: #fffde7;
+            border: 1.5px solid #fff176;
+            border-left: 4px solid #f9a825;
+            padding: 14px 16px;
+            border-radius: 10px;
+            margin-top: 18px;
+        }
+
+        .tips h4 {
+            color: #7c5c00;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        .tips ul {
+            margin-left: 18px;
+            color: #7c5c00;
+            font-size: 13px;
+            line-height: 1.8;
+        }
+
+        .timer-card {
+            background: white;
+            border: 1.5px solid #e8eaf0;
+            border-top: 4px solid #43a047;
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .timer-card h2 {
+            color: #3d4a7a;
+            font-size: 18px;
+            margin-bottom: 4px;
+        }
+
+        .timer-display {
+            font-size: 56px;
+            font-weight: bold;
+            margin: 16px 0;
+            font-family: 'Courier New', monospace;
+            letter-spacing: 4px;
+            color: #2e7d32;
+        }
+
+        .timer-buttons {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-top: 16px;
+        }
+
+        .timer-btn {
+            background: #5c6bc0;
+            color: white;
+            border: none;
+            padding: 10px 24px;
+            border-radius: 20px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .timer-btn:hover {
+            background: #3d4a7a;
+            transform: translateY(-1px);
+        }
+
+        .timer-btn:active {
+            transform: translateY(0);
+        }
+
+        .timer-btn.running {
+            background: #fb8c00;
+        }
+
+        .timer-stats {
+            display: flex;
+            gap: 24px;
+            justify-content: center;
+            margin-top: 18px;
+            padding-top: 16px;
+            border-top: 1.5px solid #e8eaf0;
+        }
+
+        .timer-stat {
+            text-align: center;
+        }
+
+        .timer-stat-number {
+            font-size: 24px;
+            font-weight: bold;
+            color: #3d4a7a;
+        }
+
+        .timer-stat-label {
+            font-size: 13px;
+            color: #6b7280;
+            margin-top: 4px;
+        }
+
+        /* 模考卡片 */
+        .mock-item {
+            padding: 12px 14px;
+            margin-bottom: 8px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 14px;
+        }
+
+        .mock-item.upcoming {
+            background: #fce4ec;
+            border-left: 4px solid #e53935;
+        }
+
+        .mock-item.past {
+            background: #f5f6fa;
+            border-left: 4px solid #bdbdbd;
+            opacity: 0.6;
+        }
+
+        .mock-item.today {
+            background: #fff3e0;
+            border-left: 4px solid #fb8c00;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+
+            .countdown {
+                flex-wrap: wrap;
+            }
+        }
+
+        /* 日历按钮 */
+        .calendar-btn {
+            background: #5c6bc0;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+        .calendar-btn:hover { background: #3d4a7a; }
+
+        /* 模态框 */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            overflow-y: auto;
+        }
+        .modal.open { display: flex; align-items: flex-start; justify-content: center; padding: 40px 20px; }
+
+        .modal-content {
+            background: white;
+            border-radius: 16px;
+            width: 100%;
+            max-width: 900px;
+            overflow: hidden;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 28px;
+            border-bottom: 1.5px solid #e8eaf0;
+        }
+        .modal-header h2 { color: #3d4a7a; font-size: 20px; }
+
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 28px;
+            cursor: pointer;
+            color: #9e9e9e;
+            line-height: 1;
+        }
+        .close-btn:hover { color: #333; }
+
+        /* 日历导航 */
+        .calendar-container { padding: 24px; }
+
+        .calendar-nav {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 24px;
+            margin-bottom: 20px;
+        }
+        .calendar-nav button {
+            background: #f0f2ff;
+            border: 1.5px solid #c5cae9;
+            color: #5c6bc0;
+            width: 36px; height: 36px;
+            border-radius: 8px;
+            font-size: 18px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .calendar-nav button:hover { background: #c5cae9; }
+        .calendar-nav span { font-size: 18px; font-weight: 600; color: #3d4a7a; min-width: 120px; text-align: center; }
+
+        /* 日历网格 */
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 6px;
+        }
+
+        .cal-weekday {
+            text-align: center;
+            font-size: 13px;
+            font-weight: 600;
+            color: #9e9e9e;
+            padding: 6px 0;
+        }
+
+        .cal-day {
+            border-radius: 10px;
+            padding: 8px 6px;
+            min-height: 80px;
+            cursor: pointer;
+            border: 1.5px solid #e8eaf0;
+            transition: all 0.15s;
+            position: relative;
+            background: white;
+        }
+        .cal-day:hover { border-color: #81c784; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .cal-day.empty { cursor: default; background: #fafafa; border-color: transparent; }
+        .cal-day.empty:hover { transform: none; box-shadow: none; border-color: transparent; }
+
+        /* 今天 */
+        .cal-day.today { border-color: #5c6bc0; border-width: 2px; box-shadow: 0 0 0 2px rgba(92,107,192,0.1); }
+
+        /* 考试日 */
+        .cal-day.exam-day { border-color: #e53935; border-width: 2px; background: #ffebee; }
+        .cal-day.exam-day .cal-date { color: #e53935; font-weight: 700; }
+
+        /* 模考日 */
+        .cal-day.mock-day { border-color: #fb8c00; background: #fff8e1; }
+
+        /* 计划外日期 */
+        .cal-day.outside-plan { opacity: 0.3; cursor: default; }
+        .cal-day.outside-plan:hover { transform: none; box-shadow: none; border-color: #e8eaf0; }
+
+        /* 完成度颜色（绿色系，从浅到深） */
+        .cal-day.completion-0 { background: white; }
+        .cal-day.completion-1 { background: #e8f5e9; }  /* 1-25% */
+        .cal-day.completion-2 { background: #c8e6c9; }  /* 26-50% */
+        .cal-day.completion-3 { background: #81c784; }  /* 51-75% */
+        .cal-day.completion-4 { background: #66bb6a; }  /* 76-99% */
+        .cal-day.completion-5 { background: #4caf50; }  /* 100% */
+
+        /* 完成度高的日期，文字颜色调整 */
+        .cal-day.completion-3 .cal-date,
+        .cal-day.completion-4 .cal-date,
+        .cal-day.completion-5 .cal-date { color: white; font-weight: 600; }
+        .cal-day.completion-3 .cal-phase,
+        .cal-day.completion-4 .cal-phase,
+        .cal-day.completion-5 .cal-phase { color: rgba(255,255,255,0.9); }
+
+        .cal-date {
+            font-size: 14px;
+            font-weight: 600;
+            color: #374151;
+            margin-bottom: 4px;
+        }
+        .cal-day.today .cal-date { color: #5c6bc0; }
+
+        .cal-phase {
+            font-size: 10px;
+            color: #9e9e9e;
+            margin-bottom: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .cal-completion {
+            font-size: 11px;
+            font-weight: 600;
+            margin-top: 4px;
+        }
+        .cal-day.completion-0 .cal-completion { color: #9e9e9e; }
+        .cal-day.completion-1 .cal-completion { color: #66bb6a; }
+        .cal-day.completion-2 .cal-completion { color: #4caf50; }
+        .cal-day.completion-3 .cal-completion,
+        .cal-day.completion-4 .cal-completion,
+        .cal-day.completion-5 .cal-completion { color: white; }
+
+        /* 日历详情弹窗 */
+        .day-detail {
+            display: none;
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            width: 90%;
+            max-width: 480px;
+            z-index: 1100;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        .day-detail.open { display: block; }
+        .day-detail-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1.5px solid #e8eaf0;
+        }
+        .day-detail-header h3 { color: #3d4a7a; font-size: 16px; }
+        .overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 1050;
+        }
+        .overlay.open { display: block; }
+
+        /* header布局 */
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header-btns {
+            display: flex;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+
+        /* 移动端优化 */
+        @media (max-width: 768px) {
+            body {
+                padding: 12px;
+            }
+
+            .header {
+                padding: 16px;
+                border-radius: 12px;
+            }
+
+            .header h1 {
+                font-size: 20px;
+                margin-bottom: 4px;
+            }
+
+            .header p {
+                font-size: 12px;
+            }
+
+            .header-top {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 12px;
+            }
+
+            .header-btns {
+                width: 100%;
+            }
+
+            .calendar-btn {
+                flex: 1;
+                padding: 10px 12px;
+                font-size: 13px;
+                white-space: nowrap;
+            }
+
+            .countdown {
+                gap: 8px;
+                margin-top: 12px;
+            }
+
+            .countdown-item {
+                padding: 10px 8px;
+                border-radius: 8px;
+            }
+
+            .countdown-item .number {
+                font-size: 24px;
+            }
+
+            .countdown-item .label {
+                font-size: 11px;
+            }
+
+            .timer-card, .card {
+                padding: 16px;
+                border-radius: 12px;
+                margin-bottom: 12px;
+            }
+
+            .timer-card h2, .card h2 {
+                font-size: 18px;
+                margin-bottom: 12px;
+            }
+
+            .timer-display {
+                font-size: 36px;
+                padding: 16px;
+            }
+
+            .timer-buttons {
+                gap: 8px;
+            }
+
+            .timer-btn {
+                padding: 10px 16px;
+                font-size: 13px;
+            }
+
+            .timer-stats {
+                gap: 8px;
+            }
+
+            .timer-stat-number {
+                font-size: 20px;
+            }
+
+            .timer-stat-label {
+                font-size: 11px;
+            }
+
+            .task-item {
+                padding: 12px;
+                margin-bottom: 8px;
+            }
+
+            .task-item input[type="checkbox"] {
+                width: 18px;
+                height: 18px;
+            }
+
+            .task-time {
+                font-size: 12px;
+                padding: 4px 8px;
+            }
+
+            .task-desc {
+                font-size: 13px;
+            }
+
+            .progress-bar {
+                height: 6px;
+            }
+
+            .stats {
+                gap: 8px;
+            }
+
+            .stat-item {
+                padding: 10px;
+            }
+
+            .stat-number {
+                font-size: 20px;
+            }
+
+            .stat-label {
+                font-size: 11px;
+            }
+
+            .tips li {
+                font-size: 13px;
+                padding: 8px 0;
+            }
+
+            .modal-content {
+                max-width: 95%;
+                margin: 20px auto;
+            }
+
+            .modal-header {
+                padding: 14px 16px;
+            }
+
+            .modal-header h2 {
+                font-size: 17px;
+            }
+
+            .calendar-container {
+                padding: 16px;
+            }
+
+            .calendar-grid {
+                gap: 4px;
+            }
+
+            .cal-day {
+                height: 50px;
+                font-size: 13px;
+            }
+
+            .cal-phase {
+                font-size: 9px;
+            }
+
+            .cal-completion {
+                font-size: 10px;
+            }
+
+            .day-detail {
+                width: 90%;
+                max-width: 90%;
+                padding: 16px;
+            }
+
+            .day-detail-header h3 {
+                font-size: 15px;
+            }
+
+            #progressData {
+                height: 300px !important;
+                font-size: 12px !important;
+                padding: 12px !important;
+            }
+
+            .mock-exam-item {
+                padding: 12px;
+            }
+
+            .mock-exam-date {
+                font-size: 13px;
+            }
+
+            .mock-exam-desc {
+                font-size: 12px;
+            }
+        }
+
+        /* 超小屏幕优化 */
+        @media (max-width: 375px) {
+            body {
+                padding: 8px;
+            }
+
+            .header h1 {
+                font-size: 18px;
+            }
+
+            .countdown-item .number {
+                font-size: 20px;
+            }
+
+            .timer-display {
+                font-size: 32px;
+            }
+
+            .calendar-btn {
+                font-size: 12px;
+                padding: 8px 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 云端同步加载提示 -->
+    <div id="syncLoading" style="
+        position: fixed;
+        top: 0; left: 0;
+        width: 100%; height: 100%;
+        background: rgba(255,255,255,0.95);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 9999;
+        flex-direction: column;
+        gap: 16px;
+    ">
+        <div style="
+            width: 40px; height: 40px;
+            border: 3px solid #e8eaf0;
+            border-top-color: #5c6bc0;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        "></div>
+        <div style="color: #6b7280; font-size: 14px;">正在同步云端数据...</div>
+    </div>
+    <style>
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+
+    <div class="container">
+        <div class="header">
+            <div class="header-top">
+                <div class="header-title">
+                    <h1>🎯 GMAT Focus 备考计划</h1>
+                    <p>目标分数：700分 | 当前：635分 | 需提升：65分</p>
+                </div>
+                <div class="header-btns">
+                    <button class="calendar-btn" onclick="openCalendar()">📅 日历视图</button>
+                    <button class="calendar-btn" onclick="exportProgress()">📊 导出进度</button>
+                </div>
+            </div>
+            <div class="countdown">
+                <div class="countdown-item">
+                    <span class="number" id="daysLeft">29</span>
+                    <span class="label">距离考试</span>
+                </div>
+                <div class="countdown-item">
+                    <span class="number" id="currentDay">1</span>
+                    <span class="label">备考天数</span>
+                </div>
+                <div class="countdown-item">
+                    <span class="number" id="studyHours">0</span>
+                    <span class="label">累计学时</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 学习计时器 -->
+        <div class="timer-card">
+            <h2 style="margin: 0 0 10px 0; font-size: 24px;">⏱️ 今日学习计时器</h2>
+            <div class="timer-display" id="timerDisplay">00:00:00</div>
+            <div class="timer-buttons">
+                <button class="timer-btn" id="startBtn" onclick="startTimer()">开始学习</button>
+                <button class="timer-btn" id="pauseBtn" onclick="pauseTimer()" style="display:none;">暂停</button>
+                <button class="timer-btn" id="resumeBtn" onclick="resumeTimer()" style="display:none;">继续</button>
+                <button class="timer-btn" id="resetBtn" onclick="resetTimer()">重置</button>
+            </div>
+            <div class="timer-stats">
+                <div class="timer-stat">
+                    <div class="timer-stat-number" id="todayTarget">4.0h</div>
+                    <div class="timer-stat-label">今日目标</div>
+                </div>
+                <div class="timer-stat">
+                    <div class="timer-stat-number" id="todayActual">0.0h</div>
+                    <div class="timer-stat-label">实际学时</div>
+                </div>
+                <div class="timer-stat">
+                    <div class="timer-stat-number" id="completionRate">0%</div>
+                    <div class="timer-stat-label">完成率</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div>
+                <div class="card">
+                    <h2>
+                        <span id="todayDate">今天的任务</span>
+                        <span class="phase-badge" id="phaseBadge">第一阶段</span>
+                    </h2>
+
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progressFill" style="width: 0%">
+                            <span id="progressText">0%</span>
+                        </div>
+                    </div>
+
+                    <ul class="task-list" id="taskList">
+                        <!-- 任务将通过JavaScript动态加载 -->
+                    </ul>
+
+                    <div class="tips" id="dailyTips">
+                        <h4>💡 今日提示</h4>
+                        <ul id="tipsList">
+                            <!-- 提示将通过JavaScript动态加载 -->
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <div class="card">
+                    <h2>📊 学习统计</h2>
+                    <div class="stats">
+                        <div class="stat-item">
+                            <div class="stat-number" id="completedTasks">0</div>
+                            <div class="stat-label">今日完成</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-number" id="totalTasks">0</div>
+                            <div class="stat-label">今日任务</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-number" id="todayHours">0</div>
+                            <div class="stat-label">今日学时</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-number" id="streak">1</div>
+                            <div class="stat-label">连续天数</div>
+                        </div>
+                    </div>
+
+                    <div class="exam-reminder">
+                        <h3>📅 考试日期</h3>
+                        <p style="font-size: 24px; font-weight: bold;">2026年4月23日</p>
+                        <p style="margin-top: 10px;">周三 | 加油！</p>
+                    </div>
+                </div>
+
+                <div class="card" style="margin-top: 20px;">
+                    <h2>📝 模考安排</h2>
+                    <ul class="task-list" id="mockExamList">
+                        <!-- 模考安排将通过JavaScript动态加载 -->
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 日历视图模态框 -->
+    <div id="calendarModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>📅 备考日历</h2>
+                <button class="close-btn" onclick="closeCalendar()">&times;</button>
+            </div>
+            <div class="calendar-container">
+                <div class="calendar-nav">
+                    <button onclick="previousMonth()">&lt;</button>
+                    <span id="calendarMonth">2026年3月</span>
+                    <button onclick="nextMonth()">&gt;</button>
+                </div>
+                <div class="calendar-grid" id="calendarGrid">
+                    <!-- 日历将通过JavaScript动态生成 -->
+                </div>
+                <div style="margin-top: 16px; padding: 12px; background: #f5f6fa; border-radius: 8px; font-size: 13px; color: #6b7280;">
+                    <div style="font-weight: 600; margin-bottom: 6px;">完成度说明：</div>
+                    <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+                        <span>⬜ 未开始</span>
+                        <span style="color: #c8e6c9;">🟩 0-25%</span>
+                        <span style="color: #81c784;">🟩 25-50%</span>
+                        <span style="color: #4caf50;">🟩 50-75%</span>
+                        <span style="color: #2e7d32;">🟩 75-100%</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 日期详情弹窗 -->
+    <div class="overlay" id="dayDetailOverlay" onclick="closeDayDetail()"></div>
+    <div class="day-detail" id="dayDetail">
+        <div class="day-detail-header">
+            <h3 id="dayDetailTitle">日期详情</h3>
+            <button class="close-btn" onclick="closeDayDetail()">&times;</button>
+        </div>
+        <div id="dayDetailContent">
+            <!-- 详情内容将通过JavaScript动态生成 -->
+        </div>
+    </div>
+
+    <!-- 进度导出模态框 -->
+    <div id="progressModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>📊 备考进度报告</h2>
+                <button class="close-btn" onclick="closeProgressModal()">&times;</button>
+            </div>
+            <div style="padding: 20px;">
+                <p style="color: #6b7280; margin-bottom: 16px; font-size: 14px;">
+                    以下是你的备考进度数据，可以复制后粘贴给Claude进行计划调整。
+                </p>
+                <textarea id="progressData" readonly style="
+                    width: 100%;
+                    height: 400px;
+                    padding: 16px;
+                    border: 1.5px solid #e8eaf0;
+                    border-radius: 8px;
+                    font-family: 'Courier New', monospace;
+                    font-size: 13px;
+                    line-height: 1.6;
+                    resize: vertical;
+                    background: #f9fafb;
+                    color: #1f2937;
+                "></textarea>
+                <button onclick="copyProgressData()" style="
+                    margin-top: 12px;
+                    padding: 10px 20px;
+                    background: #5c6bc0;
+                    color: white;
+                    border: none;
+                    border-radius: 8px;
+                    cursor: pointer;
+                    font-size: 14px;
+                    font-weight: 500;
+                ">📋 复制到剪贴板</button>
+                <span id="copyFeedback" style="
+                    margin-left: 12px;
+                    color: #43a047;
+                    font-size: 14px;
+                    display: none;
+                ">✓ 已复制</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Firebase配置和初始化
+        const firebaseConfig = {
+            apiKey: "AIzaSyAR5NPqjVFRPK_5ZvS7oeDPJdJWqemTQNc",
+            authDomain: "gmat-study.firebaseapp.com",
+            projectId: "gmat-study",
+            storageBucket: "gmat-study.firebasestorage.app",
+            messagingSenderId: "892269559655",
+            appId: "1:892269559655:web:efeabfc5e5bbd2805679c2"
+        };
+
+        // 初始化Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        // 用户ID（使用设备唯一标识）
+        let userId = localStorage.getItem('userId');
+        if (!userId) {
+            userId = 'user_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+            localStorage.setItem('userId', userId);
+        }
+
+        // 数据同步函数
+        async function syncToCloud(key, value) {
+            try {
+                await db.collection('userData').doc(userId).collection('data').doc(key).set({
+                    value: value,
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+            } catch (error) {
+                console.error('同步到云端失败:', error);
+            }
+        }
+
+        async function loadFromCloud(key) {
+            try {
+                const doc = await db.collection('userData').doc(userId).collection('data').doc(key).get();
+                if (doc.exists) {
+                    return doc.data().value;
+                }
+                return null;
+            } catch (error) {
+                console.error('从云端加载失败:', error);
+                return null;
+            }
+        }
+
+        // 包装localStorage，自动同步到云端
+        const storage = {
+            getItem: function(key) {
+                return localStorage.getItem(key);
+            },
+            setItem: function(key, value) {
+                localStorage.setItem(key, value);
+                syncToCloud(key, value);
+            },
+            removeItem: function(key) {
+                localStorage.removeItem(key);
+                syncToCloud(key, null);
+            }
+        };
+
+        // 初始化时从云端加载数据
+        async function initCloudSync() {
+            try {
+                const snapshot = await db.collection('userData').doc(userId).collection('data').get();
+                snapshot.forEach(doc => {
+                    const key = doc.id;
+                    const value = doc.data().value;
+                    if (value !== null) {
+                        localStorage.setItem(key, value);
+                    }
+                });
+                console.log('云端数据加载完成');
+            } catch (error) {
+                console.error('初始化云端同步失败:', error);
+            } finally {
+                // 隐藏加载提示
+                const loading = document.getElementById('syncLoading');
+                if (loading) {
+                    loading.style.display = 'none';
+                }
+            }
+        }
+
+        // 获取北京时间（UTC+8）
+        function getBeijingTime() {
+            const now = new Date();
+            // 获取UTC时间戳
+            const utcTime = now.getTime() + (now.getTimezoneOffset() * 60000);
+            // 转换为北京时间（UTC+8）
+            const beijingTime = new Date(utcTime + (8 * 60 * 60 * 1000));
+            return beijingTime;
+        }
+
+        // 考试日期和开始日期（北京时间）
+        const EXAM_DATE = new Date('2026-04-23T00:00:00+08:00');
+        const START_DATE = new Date('2026-03-31T00:00:00+08:00');
+
+        // 每日学习计划数据
+        const studyPlan = {
+            phase1: {
+                name: '第一阶段（3/31-4/10）',
+                days: [
+                    {
+                        date: '2026-03-31',
+                        phase: 'Day 1',
+                        tasks: [
+                            { time: 'CR', desc: '破解08 第1-11题（11题）' },
+                            { time: 'PS', desc: 'prep7 第1-21题（21题）' },
+                            { time: 'DS', desc: 'prep7 第1-24题（24题）' },
+                            { time: 'DI', desc: 'IR 100题 第1-5题（5题）' },
+                            { time: 'RC', desc: '精选题库 第1-3篇（3篇）' }
+                        ],
+                        tips: [
+                            '第一天重点找回题感',
+                            '记录错题和不确定的题目',
+                            '不追求速度，重点理解解题思路'
+                        ]
+                    },
+                    {
+                        date: '2026-04-01',
+                        phase: 'Day 2',
+                        tasks: [
+                            { time: 'CR', desc: '破解08 第12-22题（11题）' },
+                            { time: 'PS', desc: 'prep7 第22-42题（21题）' },
+                            { time: 'DS', desc: 'prep7 第25-48题（24题）' },
+                            { time: 'DI', desc: 'IR 100题 第6-10题（5题）' },
+                            { time: 'RC', desc: '精选题库 第4-6篇（3篇）' }
+                        ],
+                        tips: [
+                            '复习昨天的错题',
+                            '总结常见题型的解题套路',
+                            '保持学习节奏'
+                        ]
+                    },
+                    {
+                        date: '2026-04-02',
+                        phase: 'Day 3',
+                        tasks: [
+                            { time: 'CR', desc: '破解08 第23-33题（11题）' },
+                            { time: 'PS', desc: 'prep7 第43-63题（21题）' },
+                            { time: 'DS', desc: 'prep7 第49-72题（24题）' },
+                            { time: 'DI', desc: 'IR 100题 第11-15题（5题）' },
+                            { time: 'RC', desc: '精选题库 第7-9篇（3篇）' }
+                        ],
+                        tips: [
+                            '保持稳定节奏',
+                            '记录错题',
+                            '总结解题技巧'
+                        ]
+                    },
+                    {
+                        date: '2026-04-03',
+                        phase: 'Day 4',
+                        tasks: [
+                            { time: 'CR', desc: '破解08 第34-44题（11题）' },
+                            { time: 'PS', desc: 'prep7 第64-84题（21题）' },
+                            { time: 'DS', desc: 'prep7 第73-96题（24题）' },
+                            { time: 'DI', desc: 'IR 100题 第16-20题（5题）' },
+                            { time: 'RC', desc: '精选题库 第10-12篇（3篇）' }
+                        ],
+                        tips: [
+                            '继续巩固解题能力',
+                            '注意识别论证结构',
+                            '阅读控制时间'
+                        ]
+                    },
+                    {
+                        date: '2026-04-04',
+                        phase: 'Day 5',
+                        tasks: [
+                            { time: 'CR', desc: '破解08 第45-55题（11题）' },
+                            { time: 'PS', desc: 'prep7 第85-105题（21题）' },
+                            { time: 'DS', desc: 'prep7 第97-120题（24题）' },
+                            { time: 'DI', desc: 'IR 100题 第21-25题（5题）' },
+                            { time: 'RC', desc: '精选题库 第13-15篇（3篇）' }
+                        ],
+                        tips: [
+                            '注意总结错题规律',
+                            '提高做题速度',
+                            '保持良好状态'
+                        ]
+                    },
+                    {
+                        date: '2026-04-05',
+                        phase: 'Day 6',
+                        tasks: [
+                            { time: 'CR', desc: '破解08 第56-66题（11题）' },
+                            { time: 'PS', desc: 'prep7 第106-126题（21题）' },
+                            { time: 'DS', desc: 'prep7 第121-144题（24题）' },
+                            { time: 'DI', desc: 'IR 100题 第26-30题（5题）' },
+                            { time: 'RC', desc: '精选题库 第16-18篇（3篇）' }
+                        ],
+                        tips: [
+                            '回顾本周学习成果',
+                            '整理错题',
+                            '保持节奏'
+                        ]
+                    },
+                    {
+                        date: '2026-04-06',
+                        phase: 'Day 7',
+                        tasks: [
+                            { time: 'CR', desc: '破解08 第67-77题（11题）' },
+                            { time: 'PS', desc: 'prep7 第127-147题（21题）' },
+                            { time: 'DS', desc: 'prep7 第145-168题（24题）' },
+                            { time: 'DI', desc: 'IR 100题 第31-35题（5题）' },
+                            { time: 'RC', desc: '精选题库 第19-21篇（3篇）' }
+                        ],
+                        tips: [
+                            '明天模考，今天不要过度练习',
+                            '复习之前的错题和知识点',
+                            '保证充足睡眠'
+                        ]
+                    },
+                    {
+                        date: '2026-04-07',
+                        phase: 'Day 8',
+                        tasks: [
+                            { time: 'CR', desc: '破解08 第78-88题（11题）' },
+                            { time: 'PS', desc: 'prep7 第148-168题（21题）' },
+                            { time: 'DS', desc: 'prep7 第169-192题（24题）' },
+                            { time: 'DI', desc: 'IR 100题 第36-40题（5题）' },
+                            { time: 'RC', desc: '精选题库 第22-24篇（3篇）' }
+                        ],
+                        tips: [
+                            '明天是第一次模考',
+                            '今天保持正常练习节奏',
+                            '早点休息，调整状态'
+                        ]
+                    },
+                    {
+                        date: '2026-04-08',
+                        phase: '第一次模考',
+                        tasks: [
+                            { time: '上午', desc: '⭐ 第一次完整模考（2小时15分钟）' },
+                            { time: '下午', desc: '仔细分析每道错题，总结薄弱知识点' }
+                        ],
+                        tips: [
+                            '严格按照考试时间和流程进行',
+                            '模考后的分析非常重要',
+                            '根据模考结果调整后续学习重点'
+                        ],
+                        isMockExam: true
+                    },
+                    {
+                        date: '2026-04-09',
+                        phase: 'Day 9',
+                        tasks: [
+                            { time: 'CR', desc: '破解08 第89-99题（11题）' },
+                            { time: 'PS', desc: 'prep7 第169-189题（21题）' },
+                            { time: 'DS', desc: 'prep7 第193-216题（24题）' },
+                            { time: 'DI', desc: 'IR 100题 第41-45题（5题）' },
+                            { time: 'RC', desc: '精选题库 第25-27篇（3篇）' }
+                        ],
+                        tips: [
+                            '根据模考结果重点攻克薄弱环节',
+                            '继续巩固薄弱知识点',
+                            '记录错题'
+                        ]
+                    },
+                    {
+                        date: '2026-04-10',
+                        phase: 'Day 10',
+                        tasks: [
+                            { time: 'CR', desc: '破解08 第100-107题 + 破解12 第1-3题（11题）' },
+                            { time: 'PS', desc: 'prep7 第190-210题（21题）' },
+                            { time: 'DS', desc: 'prep7 第217-240题（24题）' },
+                            { time: 'DI', desc: 'IR 100题 第46-50题（5题）' },
+                            { time: 'RC', desc: '精选题库 第28-30篇（3篇）' }
+                        ],
+                        tips: [
+                            '破解08做完，开始破解12',
+                            '保持学习节奏',
+                            '总结解题技巧'
+                        ]
+                    }
+                ]
+            },
+            phase2: {
+                name: '第二阶段（4/11-4/20）',
+                days: [
+                    {
+                        date: '2026-04-11',
+                        phase: 'Day 11',
+                        tasks: [
+                            { time: 'CR', desc: '破解12 第4-14题（11题）' },
+                            { time: 'PS', desc: 'prep7 第211-231题（21题）' },
+                            { time: 'DS', desc: 'prep7 第241-264题（24题）' },
+                            { time: 'DI', desc: 'IR 100题 第51-55题（5题）' },
+                            { time: 'RC', desc: '精选题库 第31-32篇（2篇）' }
+                        ],
+                        tips: [
+                            '进入第二阶段，RC减少到每天2篇',
+                            '注意总结错题',
+                            '继续巩固薄弱点'
+                        ]
+                    },
+                    {
+                        date: '2026-04-12',
+                        phase: 'Day 12',
+                        tasks: [
+                            { time: 'CR', desc: '破解12 第15-25题（11题）' },
+                            { time: 'PS', desc: 'prep7 第232-252题（21题）' },
+                            { time: 'DS', desc: 'prep7 第265-288题（24题）' },
+                            { time: 'DI', desc: 'IR 100题 第56-60题（5题）' },
+                            { time: 'RC', desc: '精选题库 第33-34篇（2篇）' }
+                        ],
+                        tips: [
+                            '保持稳定节奏',
+                            '总结常见错误类型',
+                            '注意时间管理'
+                        ]
+                    },
+                    {
+                        date: '2026-04-13',
+                        phase: 'Day 13',
+                        tasks: [
+                            { time: 'CR', desc: '破解12 第26-36题（11题）' },
+                            { time: 'PS', desc: 'prep7 第253-273题（21题）' },
+                            { time: 'DS', desc: 'prep7 第289-312题（24题）' },
+                            { time: 'DI', desc: 'IR 100题 第61-65题（5题）' },
+                            { time: 'RC', desc: '精选题库 第35-36篇（2篇）' }
+                        ],
+                        tips: [
+                            '保持稳定节奏',
+                            '总结解题技巧',
+                            '记录错题'
+                        ]
+                    },
+                    {
+                        date: '2026-04-14',
+                        phase: 'Day 14',
+                        tasks: [
+                            { time: 'CR', desc: '破解12 第37-47题（11题）' },
+                            { time: 'PS', desc: 'prep7 第274-294题（21题）' },
+                            { time: 'DS', desc: 'prep7 第313-336题（24题）' },
+                            { time: 'DI', desc: 'IR 100题 第66-70题（5题）' },
+                            { time: 'RC', desc: '精选题库 第37-38篇（2篇）' }
+                        ],
+                        tips: [
+                            '保持稳定节奏',
+                            '注意总结错题规律',
+                            '保持良好状态'
+                        ]
+                    },
+                    {
+                        date: '2026-04-15',
+                        phase: 'Day 15',
+                        tasks: [
+                            { time: 'CR', desc: '破解12 第48-58题（11题）' },
+                            { time: 'PS', desc: 'prep7 第295-315题（21题）' },
+                            { time: 'DS', desc: 'prep7 第337-360题（24题）' },
+                            { time: 'DI', desc: 'IR 100题 第71-75题（5题）' },
+                            { time: 'RC', desc: '精选题库 第39-40篇（2篇）' }
+                        ],
+                        tips: [
+                            '保持稳定节奏',
+                            '总结解题技巧',
+                            '记录错题'
+                        ]
+                    },
+                    {
+                        date: '2026-04-16',
+                        phase: 'Day 16',
+                        tasks: [
+                            { time: 'CR', desc: '破解12 第59-69题（11题）' },
+                            { time: 'PS', desc: 'prep7 第316-336题（21题）' },
+                            { time: 'DS', desc: 'prep7 第361-384题（24题）' },
+                            { time: 'DI', desc: 'IR 100题 第76-80题（5题）' },
+                            { time: 'RC', desc: '精选题库 第41-42篇（2篇）' }
+                        ],
+                        tips: [
+                            '保持稳定节奏',
+                            '注意总结错题',
+                            '继续巩固薄弱点'
+                        ]
+                    },
+                    {
+                        date: '2026-04-17',
+                        phase: 'Day 17',
+                        tasks: [
+                            { time: 'CR', desc: '破解12 第70-77题 + CR难题300 第1-3题（11题）' },
+                            { time: 'PS', desc: 'prep7 第337-357题（21题）' },
+                            { time: 'DS', desc: 'prep7 第385-408题（24题）' },
+                            { time: 'DI', desc: 'IR 100题 第81-85题（5题）' },
+                            { time: 'RC', desc: '精选题库 第43-44篇（2篇）' }
+                        ],
+                        tips: [
+                            '破解12做完，开始CR难题300',
+                            '保持节奏',
+                            '记录错题'
+                        ]
+                    },
+                    {
+                        date: '2026-04-18',
+                        phase: 'Day 18',
+                        tasks: [
+                            { time: 'CR', desc: 'CR难题300 第4-14题（11题）' },
+                            { time: 'PS', desc: 'prep7 第358-379题（22题）' },
+                            { time: 'DS', desc: 'prep7 第409-432题（24题）' },
+                            { time: 'DI', desc: 'IR 100题 第86-90题（5题）' },
+                            { time: 'RC', desc: '精选题库 第45-46篇（2篇）' }
+                        ],
+                        tips: [
+                            '难题300注意分析解题思路',
+                            '保持节奏',
+                            '记录错题'
+                        ]
+                    },
+                    {
+                        date: '2026-04-19',
+                        phase: 'Day 19',
+                        tasks: [
+                            { time: 'CR', desc: 'CR难题300 第15-25题（11题）' },
+                            { time: 'PS', desc: 'prep7 第380-400题 + PS难题300 第1题（22题）' },
+                            { time: 'DS', desc: 'prep7 第433-441题 + DS难题300 第1-15题（24题）' },
+                            { time: 'DI', desc: 'IR 100题 第91-95题（5题）' },
+                            { time: 'RC', desc: '精选题库 第47-48篇（2篇）' }
+                        ],
+                        tips: [
+                            'PS prep7做完，接难题300',
+                            'DS prep7做完，接难题300',
+                            '记录错题'
+                        ]
+                    },
+                    {
+                        date: '2026-04-20',
+                        phase: 'Day 20',
+                        tasks: [
+                            { time: 'CR', desc: 'CR难题300 第26-36题（11题）' },
+                            { time: 'PS', desc: 'PS难题300 第2-23题（22题）' },
+                            { time: 'DS', desc: 'DS难题300 第16-39题（24题）' },
+                            { time: 'DI', desc: 'IR 100题 第96-100题（5题）' },
+                            { time: 'RC', desc: '精选题库 第49-50篇（2篇）' }
+                        ],
+                        tips: [
+                            'DI今天全部做完',
+                            'RC今天全部做完',
+                            '明天模考，保持节奏'
+                        ]
+                    }
+                ]
+            },
+            phase3: {
+                name: '第三阶段（4/21-4/23）',
+                days: [
+                    {
+                        date: '2026-04-21',
+                        phase: '第二次模考',
+                        tasks: [
+                            { time: '上午', desc: '⭐ 第二次完整模考（2小时15分钟）- 最后一次全真模拟' },
+                            { time: '下午', desc: '简要分析错题，保持信心' }
+                        ],
+                        tips: [
+                            '这是考前最后一次完整模考',
+                            '按照真实考试流程进行',
+                            '模考后保持信心，不要焦虑'
+                        ],
+                        isMockExam: true
+                    },
+                    {
+                        date: '2026-04-22',
+                        phase: 'Day 21',
+                        tasks: [
+                            { time: 'CR', desc: 'CR难题300 第37-47题（11题）' },
+                            { time: 'PS', desc: 'PS难题300 第24-45题（22题）' },
+                            { time: 'DS', desc: 'DS难题300 第40-61题（22题）' }
+                        ],
+                        tips: [
+                            '考前1天，轻量练习',
+                            '不做DI和RC，专注核心题型',
+                            '早睡，保证明天精力充沛'
+                        ]
+                    }
+                ]
+            },
+            // 考试日
+            examDay: {
+                date: '2026-04-23',
+                phase: '考试日',
+                tasks: [
+                    { time: '考前', desc: '提前到达考场，放松心态' },
+                    { time: '考试', desc: '⭐ GMAT Focus 正式考试 - 加油！' },
+                    { time: '考后', desc: '放松庆祝，你已经尽力了！' }
+                ],
+                tips: [
+                    '提前30分钟到达考场',
+                    '带好身份证件和确认信',
+                    '保持冷静，相信自己的准备',
+                    '考试时注意时间分配',
+                    '遇到难题不要慌张，先跳过',
+                    '相信自己，你一定可以的！'
+                ]
+            }
+        };
+
+        // 模考安排
+        const mockExams = [
+            { date: '2026-04-08', name: '第一次完整模考', status: 'pending' },
+            { date: '2026-04-21', name: '第二次完整模考（最后）', status: 'pending' }
+        ];
+
+        // 获取今天的日期字符串（北京时间）
+        function getTodayDateString() {
+            const today = getBeijingTime();
+            return today.toISOString().split('T')[0];
+        }
+
+        // 计算距离考试的天数（北京时间）
+        function calculateDaysLeft() {
+            const today = getBeijingTime();
+            today.setHours(0, 0, 0, 0);
+            const examDate = new Date(EXAM_DATE);
+            examDate.setHours(0, 0, 0, 0);
+            const diffTime = examDate - today;
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+            return diffDays;
+        }
+
+        // 计算当前是第几天（北京时间）
+        function calculateCurrentDay() {
+            const today = getBeijingTime();
+            today.setHours(0, 0, 0, 0);
+            const startDate = new Date(START_DATE);
+            startDate.setHours(0, 0, 0, 0);
+            const diffTime = today - startDate;
+            const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24)) + 1;
+            return diffDays > 0 ? diffDays : 1;
+        }
+
+        // 获取今天的学习计划
+        function getTodayPlan() {
+            const todayStr = getTodayDateString();
+
+            // 检查是否是考试日
+            if (todayStr === studyPlan.examDay.date) {
+                return studyPlan.examDay;
+            }
+
+            // 遍历所有阶段查找今天的计划
+            for (let phase of ['phase1', 'phase2', 'phase3']) {
+                const dayPlan = studyPlan[phase].days.find(day => day.date === todayStr);
+                if (dayPlan) {
+                    return dayPlan;
+                }
+            }
+
+            // 如果没找到，返回默认计划
+            return {
+                date: todayStr,
+                phase: '休息日',
+                tasks: [
+                    { time: '自由', desc: '今天是休息日，可以适当放松或复习错题' }
+                ],
+                tips: [
+                    '适当休息也是学习的一部分',
+                    '可以回顾之前的学习内容',
+                    '保持良好的学习状态'
+                ]
+            };
+        }
+
+        // 加载今天的任务
+        function loadTodayTasks() {
+            const plan = getTodayPlan();
+            const taskList = document.getElementById('taskList');
+            const todayDate = document.getElementById('todayDate');
+            const phaseBadge = document.getElementById('phaseBadge');
+            const tipsList = document.getElementById('tipsList');
+
+            // 更新日期和阶段（北京时间）
+            const today = getBeijingTime();
+            const dateStr = today.getMonth() + 1 + '月' + today.getDate() + '日 ' + ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][today.getDay()];
+            todayDate.textContent = dateStr + ' 的任务';
+            phaseBadge.textContent = plan.phase;
+
+            // 加载任务
+            taskList.innerHTML = '';
+            const savedTasks = JSON.parse(storage.getItem('tasks_' + plan.date) || '{}');
+
+            plan.tasks.forEach((task, index) => {
+                const li = document.createElement('li');
+                li.className = 'task-item';
+                if (savedTasks[index]) {
+                    li.classList.add('completed');
+                }
+
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.checked = savedTasks[index] || false;
+                checkbox.addEventListener('change', () => {
+                    toggleTask(plan.date, index, checkbox.checked);
+                    li.classList.toggle('completed');
+                    updateProgress();
+                    updateStats();
+                });
+
+                const timeSpan = document.createElement('span');
+                timeSpan.className = 'task-time';
+                timeSpan.textContent = task.time;
+
+                const descSpan = document.createElement('span');
+                descSpan.className = 'task-desc';
+                descSpan.textContent = task.desc;
+
+                li.appendChild(checkbox);
+                li.appendChild(timeSpan);
+                li.appendChild(descSpan);
+                taskList.appendChild(li);
+            });
+
+            // 加载提示
+            tipsList.innerHTML = '';
+            plan.tips.forEach(tip => {
+                const li = document.createElement('li');
+                li.textContent = tip;
+                tipsList.appendChild(li);
+            });
+
+            updateProgress();
+            updateStats();
+        }
+
+        // 切换任务完成状态
+        function toggleTask(date, taskIndex, completed) {
+            const savedTasks = JSON.parse(storage.getItem('tasks_' + date) || '{}');
+            savedTasks[taskIndex] = completed;
+            storage.setItem('tasks_' + date, JSON.stringify(savedTasks));
+
+            // 更新累计学时
+            updateTotalStudyHours();
+        }
+
+        // 更新进度条
+        function updateProgress() {
+            const plan = getTodayPlan();
+            const savedTasks = JSON.parse(storage.getItem('tasks_' + plan.date) || '{}');
+            const totalTasks = plan.tasks.length;
+            const completedTasks = Object.values(savedTasks).filter(v => v).length;
+            const percentage = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+
+            const progressFill = document.getElementById('progressFill');
+            const progressText = document.getElementById('progressText');
+
+            progressFill.style.width = percentage + '%';
+            progressText.textContent = percentage + '%';
+        }
+
+        // 更新统计数据
+        function updateStats() {
+            const plan = getTodayPlan();
+            const savedTasks = JSON.parse(storage.getItem('tasks_' + plan.date) || '{}');
+            const totalTasks = plan.tasks.length;
+            const completedTasks = Object.values(savedTasks).filter(v => v).length;
+
+            document.getElementById('completedTasks').textContent = completedTasks;
+            document.getElementById('totalTasks').textContent = totalTasks;
+
+            // 计算今日学时
+            let todayHours = 0;
+            plan.tasks.forEach((task, index) => {
+                if (savedTasks[index]) {
+                    const timeStr = task.time;
+                    if (timeStr.includes('小时')) {
+                        const hours = parseFloat(timeStr);
+                        if (!isNaN(hours)) {
+                            todayHours += hours;
+                        }
+                    }
+                }
+            });
+            document.getElementById('todayHours').textContent = todayHours.toFixed(1);
+
+            // 计算连续天数
+            updateStreak();
+        }
+
+        // 更新累计学时
+        function updateTotalStudyHours() {
+            let totalHours = 0;
+
+            // 遍历所有阶段的所有天
+            for (let phase of ['phase1', 'phase2', 'phase3']) {
+                studyPlan[phase].days.forEach(day => {
+                    const savedTasks = JSON.parse(storage.getItem('tasks_' + day.date) || '{}');
+                    day.tasks.forEach((task, index) => {
+                        if (savedTasks[index]) {
+                            const timeStr = task.time;
+                            if (timeStr.includes('小时')) {
+                                const hours = parseFloat(timeStr);
+                                if (!isNaN(hours)) {
+                                    totalHours += hours;
+                                }
+                            }
+                        }
+                    });
+                });
+            }
+
+            document.getElementById('studyHours').textContent = totalHours.toFixed(1);
+        }
+
+        // 更新连续天数（北京时间）
+        function updateStreak() {
+            let streak = 0;
+            const today = getBeijingTime();
+
+            // 从今天往前查找连续完成任务的天数
+            for (let i = 0; i < 30; i++) {
+                const checkDate = new Date(today);
+                checkDate.setDate(checkDate.getDate() - i);
+                const dateStr = checkDate.toISOString().split('T')[0];
+
+                // 查找这一天的计划
+                let dayPlan = null;
+                for (let phase of ['phase1', 'phase2', 'phase3']) {
+                    dayPlan = studyPlan[phase].days.find(day => day.date === dateStr);
+                    if (dayPlan) break;
+                }
+
+                if (!dayPlan) continue;
+
+                const savedTasks = JSON.parse(storage.getItem('tasks_' + dateStr) || '{}');
+                const totalTasks = dayPlan.tasks.length;
+                const completedTasks = Object.values(savedTasks).filter(v => v).length;
+
+                // 如果这一天完成了至少一半的任务，算作连续
+                if (completedTasks >= totalTasks / 2) {
+                    streak++;
+                } else if (i > 0) {
+                    // 如果不是今天，且没完成，中断连续
+                    break;
+                }
+            }
+
+            document.getElementById('streak').textContent = streak;
+        }
+
+        // 加载模考列表
+        function loadMockExams() {
+            const mockExamList = document.getElementById('mockExamList');
+            mockExamList.innerHTML = '';
+
+            const today = getBeijingTime();
+            today.setHours(0, 0, 0, 0);
+
+            mockExams.forEach(exam => {
+                const examDate = new Date(exam.date);
+                examDate.setHours(0, 0, 0, 0);
+
+                const li = document.createElement('li');
+                li.className = 'task-item';
+
+                let statusText = '';
+                let statusColor = '';
+
+                if (examDate < today) {
+                    statusText = '已完成';
+                    statusColor = '#28a745';
+                } else if (examDate.getTime() === today.getTime()) {
+                    statusText = '今天';
+                    statusColor = '#dc3545';
+                } else {
+                    const daysUntil = Math.ceil((examDate - today) / (1000 * 60 * 60 * 24));
+                    statusText = daysUntil + '天后';
+                    statusColor = '#667eea';
+                }
+
+                const dateSpan = document.createElement('span');
+                dateSpan.className = 'task-time';
+                dateSpan.textContent = exam.date.substring(5);
+
+                const nameSpan = document.createElement('span');
+                nameSpan.className = 'task-desc';
+                nameSpan.textContent = exam.name;
+
+                const statusSpan = document.createElement('span');
+                statusSpan.style.color = statusColor;
+                statusSpan.style.fontWeight = 'bold';
+                statusSpan.textContent = statusText;
+
+                li.appendChild(dateSpan);
+                li.appendChild(nameSpan);
+                li.appendChild(statusSpan);
+                mockExamList.appendChild(li);
+            });
+        }
+
+        // 更新倒计时
+        function updateCountdown() {
+            const daysLeft = calculateDaysLeft();
+            const currentDay = calculateCurrentDay();
+
+            document.getElementById('daysLeft').textContent = daysLeft;
+            document.getElementById('currentDay').textContent = currentDay;
+        }
+
+        // ========== 计时器功能 ==========
+        let timerInterval = null;
+        let timerSeconds = 0;
+        let timerRunning = false;
+
+        // 获取今天的日期字符串（用于存储，北京时间）
+        function getTodayKey() {
+            const today = getBeijingTime();
+            return today.toISOString().split('T')[0];
+        }
+
+        // 加载今天的计时器数据
+        function loadTimerData() {
+            const todayKey = getTodayKey();
+            const savedData = storage.getItem('timer_' + todayKey);
+
+            if (savedData) {
+                const data = JSON.parse(savedData);
+                timerSeconds = data.seconds || 0;
+                updateTimerDisplay();
+                updateTimerStats();
+            } else {
+                // 新的一天，重置计时器
+                timerSeconds = 0;
+                updateTimerDisplay();
+                updateTimerStats();
+            }
+        }
+
+        // 保存计时器数据
+        function saveTimerData() {
+            const todayKey = getTodayKey();
+            const data = {
+                seconds: timerSeconds,
+                lastUpdate: new Date().toISOString()
+            };
+            storage.setItem('timer_' + todayKey, JSON.stringify(data));
+        }
+
+        // 更新计时器显示
+        function updateTimerDisplay() {
+            const hours = Math.floor(timerSeconds / 3600);
+            const minutes = Math.floor((timerSeconds % 3600) / 60);
+            const seconds = timerSeconds % 60;
+
+            const display =
+                String(hours).padStart(2, '0') + ':' +
+                String(minutes).padStart(2, '0') + ':' +
+                String(seconds).padStart(2, '0');
+
+            document.getElementById('timerDisplay').textContent = display;
+        }
+
+        // 更新计时器统计
+        function updateTimerStats() {
+            const actualHours = (timerSeconds / 3600).toFixed(1);
+            const targetHours = 4.0;
+            const completionRate = Math.min(100, Math.round((timerSeconds / (targetHours * 3600)) * 100));
+
+            document.getElementById('todayActual').textContent = actualHours + 'h';
+            document.getElementById('completionRate').textContent = completionRate + '%';
+        }
+
+        // 开始计时
+        function startTimer() {
+            if (timerRunning) return;
+
+            timerRunning = true;
+            document.getElementById('startBtn').style.display = 'none';
+            document.getElementById('pauseBtn').style.display = 'inline-block';
+            document.getElementById('pauseBtn').classList.add('running');
+
+            timerInterval = setInterval(() => {
+                timerSeconds++;
+                updateTimerDisplay();
+                updateTimerStats();
+
+                // 每10秒保存一次
+                if (timerSeconds % 10 === 0) {
+                    saveTimerData();
+                }
+            }, 1000);
+        }
+
+        // 暂停计时
+        function pauseTimer() {
+            if (!timerRunning) return;
+
+            timerRunning = false;
+            clearInterval(timerInterval);
+            saveTimerData();
+
+            document.getElementById('pauseBtn').style.display = 'none';
+            document.getElementById('resumeBtn').style.display = 'inline-block';
+        }
+
+        // 继续计时
+        function resumeTimer() {
+            document.getElementById('resumeBtn').style.display = 'none';
+            document.getElementById('pauseBtn').style.display = 'inline-block';
+            startTimer();
+        }
+
+        // 重置计时器
+        function resetTimer() {
+            if (confirm('确定要重置今天的计时器吗？')) {
+                timerRunning = false;
+                clearInterval(timerInterval);
+                timerSeconds = 0;
+
+                updateTimerDisplay();
+                updateTimerStats();
+                saveTimerData();
+
+                document.getElementById('startBtn').style.display = 'inline-block';
+                document.getElementById('pauseBtn').style.display = 'none';
+                document.getElementById('resumeBtn').style.display = 'none';
+            }
+        }
+
+        // 检查是否需要重置计时器（新的一天）
+        function checkDayChange() {
+            const lastDate = storage.getItem('lastTimerDate');
+            const todayKey = getTodayKey();
+
+            if (lastDate && lastDate !== todayKey) {
+                // 新的一天，重置计时器
+                timerSeconds = 0;
+                timerRunning = false;
+                clearInterval(timerInterval);
+
+                document.getElementById('startBtn').style.display = 'inline-block';
+                document.getElementById('pauseBtn').style.display = 'none';
+                document.getElementById('resumeBtn').style.display = 'none';
+
+                updateTimerDisplay();
+                updateTimerStats();
+            }
+
+            storage.setItem('lastTimerDate', todayKey);
+        }
+
+        // 更新倒计时
+        function updateCountdown() {
+            const daysLeft = calculateDaysLeft();
+            const currentDay = calculateCurrentDay();
+
+            document.getElementById('daysLeft').textContent = daysLeft;
+            document.getElementById('currentDay').textContent = currentDay;
+        }
+
+        // ========== 日历功能 ==========
+        let currentCalendarYear = 2026;
+        let currentCalendarMonth = 3; // 3月
+
+        // 打开日历
+        function openCalendar() {
+            const modal = document.getElementById('calendarModal');
+            modal.classList.add('open');
+            // 默认显示3月（开始月份）
+            currentCalendarYear = 2026;
+            currentCalendarMonth = 3;
+            renderCalendar();
+        }
+
+        // 关闭日历
+        function closeCalendar() {
+            const modal = document.getElementById('calendarModal');
+            modal.classList.remove('open');
+        }
+
+        // 上一个月
+        function previousMonth() {
+            currentCalendarMonth--;
+            if (currentCalendarMonth < 1) {
+                currentCalendarMonth = 12;
+                currentCalendarYear--;
+            }
+            renderCalendar();
+        }
+
+        // 下一个月
+        function nextMonth() {
+            currentCalendarMonth++;
+            if (currentCalendarMonth > 12) {
+                currentCalendarMonth = 1;
+                currentCalendarYear++;
+            }
+            renderCalendar();
+        }
+
+        // 渲染日历
+        function renderCalendar() {
+            const grid = document.getElementById('calendarGrid');
+            const monthLabel = document.getElementById('calendarMonth');
+
+            monthLabel.textContent = `${currentCalendarYear}年${currentCalendarMonth}月`;
+
+            // 清空网格
+            grid.innerHTML = '';
+
+            // 添加星期标题
+            const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+            weekdays.forEach(day => {
+                const div = document.createElement('div');
+                div.className = 'cal-weekday';
+                div.textContent = day;
+                grid.appendChild(div);
+            });
+
+            // 获取当月第一天和最后一天
+            const firstDay = new Date(currentCalendarYear, currentCalendarMonth - 1, 1);
+            const lastDay = new Date(currentCalendarYear, currentCalendarMonth, 0);
+            const daysInMonth = lastDay.getDate();
+            const startWeekday = firstDay.getDay();
+
+            // 添加空白格子
+            for (let i = 0; i < startWeekday; i++) {
+                const div = document.createElement('div');
+                div.className = 'cal-day empty';
+                grid.appendChild(div);
+            }
+
+            // 添加日期格子
+            const today = getBeijingTime();
+            const todayStr = today.toISOString().split('T')[0];
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateStr = `${currentCalendarYear}-${String(currentCalendarMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const div = document.createElement('div');
+                div.className = 'cal-day';
+
+                // 查找这一天的计划
+                let dayPlan = null;
+                for (let phase of ['phase1', 'phase2', 'phase3']) {
+                    dayPlan = studyPlan[phase].days.find(d => d.date === dateStr);
+                    if (dayPlan) break;
+                }
+
+                // 检查是否是考试日
+                const isExamDay = dateStr === '2026-04-14';
+
+                // 检查是否是模考日
+                const isMockDay = mockExams.some(exam => exam.date === dateStr);
+
+                // 判断是否在计划范围内（3月18日-4月14日）
+                const isInPlan = dateStr >= '2026-03-19' && dateStr <= '2026-04-14';
+
+                // 日期数字
+                const dateDiv = document.createElement('div');
+                dateDiv.className = 'cal-date';
+                dateDiv.textContent = day;
+                div.appendChild(dateDiv);
+
+                if (isExamDay) {
+                    // 考试日
+                    div.classList.add('exam-day');
+                    const phaseDiv = document.createElement('div');
+                    phaseDiv.className = 'cal-phase';
+                    phaseDiv.textContent = '🎯 考试日';
+                    phaseDiv.style.color = '#e53935';
+                    phaseDiv.style.fontWeight = '600';
+                    div.appendChild(phaseDiv);
+                } else if (!isInPlan) {
+                    // 计划外日期
+                    div.classList.add('outside-plan');
+                } else if (dayPlan) {
+                    // 有计划的日期
+                    if (isMockDay) {
+                        div.classList.add('mock-day');
+                    }
+
+                    // 阶段信息
+                    const phaseDiv = document.createElement('div');
+                    phaseDiv.className = 'cal-phase';
+                    phaseDiv.textContent = dayPlan.phase.replace('第一阶段 - ', '').replace('第二阶段 - ', '').replace('第三阶段 - ', '');
+                    div.appendChild(phaseDiv);
+
+                    // 计算完成度
+                    const savedTasks = JSON.parse(storage.getItem('tasks_' + dateStr) || '{}');
+                    const totalTasks = dayPlan.tasks.length;
+                    const completedTasks = Object.values(savedTasks).filter(v => v).length;
+                    const completionRate = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
+
+                    // 根据完成度设置颜色等级
+                    let completionLevel = 0;
+                    if (completionRate > 0 && completionRate <= 25) completionLevel = 1;
+                    else if (completionRate > 25 && completionRate <= 50) completionLevel = 2;
+                    else if (completionRate > 50 && completionRate <= 75) completionLevel = 3;
+                    else if (completionRate > 75 && completionRate < 100) completionLevel = 4;
+                    else if (completionRate === 100) completionLevel = 5;
+
+                    div.classList.add(`completion-${completionLevel}`);
+
+                    // 显示完成度
+                    if (dateStr <= todayStr) {
+                        const completionDiv = document.createElement('div');
+                        completionDiv.className = 'cal-completion';
+                        completionDiv.textContent = `${completedTasks}/${totalTasks}`;
+                        div.appendChild(completionDiv);
+                    }
+
+                    // 点击显示详情
+                    div.onclick = () => showDayDetail(dateStr, dayPlan, completedTasks, totalTasks);
+                }
+
+                // 标记今天
+                if (dateStr === todayStr) {
+                    div.classList.add('today');
+                }
+
+                grid.appendChild(div);
+            }
+        }
+
+        // 显示日期详情
+        function showDayDetail(dateStr, dayPlan, completedTasks, totalTasks) {
+            const detail = document.getElementById('dayDetail');
+            const overlay = document.getElementById('dayDetailOverlay');
+            const title = document.getElementById('dayDetailTitle');
+            const content = document.getElementById('dayDetailContent');
+
+            // 设置标题
+            const date = new Date(dateStr + 'T00:00:00');
+            const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+            title.textContent = `${date.getMonth() + 1}月${date.getDate()}日 ${weekdays[date.getDay()]} - ${dayPlan.phase}`;
+
+            // 生成内容
+            let html = `
+                <div style="margin-bottom: 16px; padding: 12px; background: #f5f6fa; border-radius: 8px;">
+                    <div style="font-size: 14px; color: #6b7280; margin-bottom: 4px;">完成进度</div>
+                    <div style="font-size: 24px; font-weight: bold; color: #4caf50;">${completedTasks}/${totalTasks} 任务</div>
+                    <div style="font-size: 13px; color: #9e9e9e; margin-top: 4px;">${Math.round((completedTasks/totalTasks)*100)}% 完成</div>
+                </div>
+                <div style="margin-bottom: 12px; font-weight: 600; color: #3d4a7a;">📋 任务列表</div>
+            `;
+
+            const savedTasks = JSON.parse(storage.getItem('tasks_' + dateStr) || '{}');
+            dayPlan.tasks.forEach((task, index) => {
+                const isCompleted = savedTasks[index];
+                html += `
+                    <div style="padding: 10px; margin-bottom: 8px; background: ${isCompleted ? '#e8f5e9' : '#f5f6fa'}; border-radius: 8px; border-left: 3px solid ${isCompleted ? '#4caf50' : '#e8eaf0'};">
+                        <div style="font-size: 12px; color: #9e9e9e; margin-bottom: 4px;">${task.time}</div>
+                        <div style="font-size: 14px; color: #374151; ${isCompleted ? 'text-decoration: line-through; opacity: 0.7;' : ''}">${task.desc}</div>
+                        ${isCompleted ? '<div style="font-size: 12px; color: #4caf50; margin-top: 4px;">✓ 已完成</div>' : ''}
+                    </div>
+                `;
+            });
+
+            if (dayPlan.tips && dayPlan.tips.length > 0) {
+                html += `
+                    <div style="margin-top: 16px; padding: 12px; background: #fffde7; border-radius: 8px; border-left: 3px solid #f9a825;">
+                        <div style="font-weight: 600; color: #7c5c00; margin-bottom: 8px;">💡 今日提示</div>
+                        <ul style="margin-left: 18px; font-size: 13px; color: #7c5c00; line-height: 1.8;">
+                            ${dayPlan.tips.map(tip => `<li>${tip}</li>`).join('')}
+                        </ul>
+                    </div>
+                `;
+            }
+
+            content.innerHTML = html;
+            detail.classList.add('open');
+            overlay.classList.add('open');
+        }
+
+        // 关闭日期详情
+        function closeDayDetail() {
+            const detail = document.getElementById('dayDetail');
+            const overlay = document.getElementById('dayDetailOverlay');
+            detail.classList.remove('open');
+            overlay.classList.remove('open');
+        }
+
+        // 导出进度报告
+        function exportProgress() {
+            const modal = document.getElementById('progressModal');
+            const textarea = document.getElementById('progressData');
+
+            // 生成进度报告
+            const report = generateProgressReport();
+            textarea.value = report;
+
+            // 显示模态框
+            modal.classList.add('open');
+        }
+
+        // 关闭进度模态框
+        function closeProgressModal() {
+            const modal = document.getElementById('progressModal');
+            modal.classList.remove('open');
+        }
+
+        // 生成进度报告文本
+        function generateProgressReport() {
+            const now = getBeijingTime();
+            const dateStr = now.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' });
+            const timeStr = now.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+
+            let report = '=== GMAT备考进度报告 ===\n';
+            report += `导出时间：${dateStr} ${timeStr}\n\n`;
+
+            // 整体统计
+            let totalDays = 0;
+            let completedDays = 0;
+            let totalTasks = 0;
+            let completedTasks = 0;
+            let totalStudyHours = 0;
+
+            // 遍历所有阶段
+            const phases = ['phase1', 'phase2', 'phase3'];
+            const allDays = [];
+
+            phases.forEach(phase => {
+                studyPlan[phase].days.forEach(day => {
+                    allDays.push(day);
+                    totalDays++;
+
+                    const savedTasks = JSON.parse(storage.getItem('tasks_' + day.date) || '{}');
+                    const dayTotalTasks = day.tasks.length;
+                    const dayCompletedTasks = Object.values(savedTasks).filter(v => v).length;
+
+                    totalTasks += dayTotalTasks;
+                    completedTasks += dayCompletedTasks;
+
+                    if (dayCompletedTasks === dayTotalTasks && dayTotalTasks > 0) {
+                        completedDays++;
+                    }
+
+                    // 计算学时
+                    day.tasks.forEach((task, index) => {
+                        if (savedTasks[index]) {
+                            const timeStr = task.time;
+                            if (timeStr.includes('小时')) {
+                                const hours = parseFloat(timeStr);
+                                if (!isNaN(hours)) {
+                                    totalStudyHours += hours;
+                                }
+                            }
+                        }
+                    });
+                });
+            });
+
+            const overallCompletion = totalTasks > 0 ? ((completedTasks / totalTasks) * 100).toFixed(1) : 0;
+
+            report += '【整体进度】\n';
+            report += `- 已完成天数：${completedDays}/${totalDays}天\n`;
+            report += `- 累计学时：${totalStudyHours.toFixed(1)}小时\n`;
+            report += `- 总任务完成率：${overallCompletion}% (${completedTasks}/${totalTasks})\n\n`;
+
+            // 模考完成情况
+            report += '【模考完成情况】\n';
+            const mockDates = ['2026-03-21', '2026-03-28', '2026-04-12'];
+            mockDates.forEach(date => {
+                const savedTasks = JSON.parse(storage.getItem('tasks_' + date) || '{}');
+                const dayPlan = allDays.find(d => d.date === date);
+                if (dayPlan) {
+                    const dayTotalTasks = dayPlan.tasks.length;
+                    const dayCompletedTasks = Object.values(savedTasks).filter(v => v).length;
+                    const status = dayCompletedTasks === dayTotalTasks && dayTotalTasks > 0 ? '✓ 已完成' : '✗ 未完成';
+                    report += `- ${date}：${status} (${dayCompletedTasks}/${dayTotalTasks})\n`;
+                }
+            });
+            report += '\n';
+
+            // 详细完成记录
+            report += '【详细完成记录】\n';
+            allDays.forEach(day => {
+                const savedTasks = JSON.parse(storage.getItem('tasks_' + day.date) || '{}');
+                const dayTotalTasks = day.tasks.length;
+                const dayCompletedTasks = Object.values(savedTasks).filter(v => v).length;
+                const completionRate = dayTotalTasks > 0 ? ((dayCompletedTasks / dayTotalTasks) * 100).toFixed(0) : 0;
+
+                report += `\n${day.date} (${day.phase})：\n`;
+                report += `  完成度：${completionRate}% (${dayCompletedTasks}/${dayTotalTasks})\n`;
+
+                day.tasks.forEach((task, index) => {
+                    const status = savedTasks[index] ? '✓' : '✗';
+                    report += `  ${status} ${task.time} - ${task.desc}\n`;
+                });
+            });
+
+            report += '\n=== 报告结束 ===\n';
+            report += '\n提示：将此报告复制后粘贴给Claude，我可以根据你的完成情况调整后续学习计划。';
+
+            return report;
+        }
+
+        // 复制进度数据到剪贴板
+        function copyProgressData() {
+            const textarea = document.getElementById('progressData');
+            const feedback = document.getElementById('copyFeedback');
+
+            textarea.select();
+            document.execCommand('copy');
+
+            // 显示反馈
+            feedback.style.display = 'inline';
+            setTimeout(() => {
+                feedback.style.display = 'none';
+            }, 2000);
+        }
+
+        // 初始化
+        async function init() {
+            // 先从云端加载数据
+            await initCloudSync();
+
+            checkDayChange();
+            loadTimerData();
+            updateCountdown();
+            loadTodayTasks();
+            loadMockExams();
+            updateTotalStudyHours();
+
+            // 注册Service Worker（PWA支持）
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('./sw.js').catch(() => {});
+            }
+
+            // 每分钟检查是否需要刷新（按北京时间午夜）
+            setInterval(() => {
+                const now = getBeijingTime();
+                if (now.getHours() === 0 && now.getMinutes() === 0) {
+                    location.reload();
+                }
+            }, 60000);
+        }
+
+        // 页面加载完成后初始化
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
